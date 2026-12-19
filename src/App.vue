@@ -34,6 +34,8 @@ VITE_SUPABASE_ANON_KEY=your-anon-key</code></pre>
     <AuthView
       v-else-if="!session"
       :initial-error="bootError"
+      :backend-issue="backendIssue"
+      @retry="retry"
     />
 
     <Workspace
@@ -52,12 +54,44 @@ import AppIcon from './components/AppIcon.vue'
 import AuthView from './components/AuthView.vue'
 import Workspace from './components/Workspace.vue'
 import ToastHost from './components/ToastHost.vue'
-import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { isSupabaseConfigured, supabase, supabaseUrl } from './lib/supabase'
 
 const ready = ref(false)
 const session = ref(null)
 const bootError = ref('')
+const backendIssue = ref('')
 let unsubscribe = null
+
+function withTimeout(promise, ms, message) {
+  let timer
+  const timeout = new Promise((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error(message)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer))
+}
+
+async function checkBackend() {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 6000)
+  try {
+    const response = await fetch(`${supabaseUrl}/auth/v1/health`, {
+      cache: 'no-store',
+      signal: controller.signal
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    backendIssue.value = ''
+    return true
+  } catch {
+    backendIssue.value = '无法连接 Supabase 后端'
+    return false
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+function retry() {
+  window.location.reload()
+}
 
 function readUrlError() {
   const raw = `${window.location.search}&${window.location.hash.replace(/^#/, '')}`
@@ -75,31 +109,55 @@ onMounted(async () => {
     return
   }
 
-  const { data, error } = await supabase.auth.getSession()
-  if (error && !bootError.value) bootError.value = error.message
-  const initialSession = data?.session ?? null
-  if (initialSession && !initialSession.user.email_confirmed_at) {
-    bootError.value = '邮箱尚未验证。请先打开验证邮件中的链接，再登录轻笺。'
-    await supabase.auth.signOut({ scope: 'local' })
-    session.value = null
-  } else {
-    session.value = initialSession
-  }
-
-  const listener = supabase.auth.onAuthStateChange((event, nextSession) => {
-    if (nextSession && !nextSession.user.email_confirmed_at) {
+  try {
+    // A paused Supabase project stops resolving its hostname. Do not let the
+    // auth client's token-refresh request hold the boot screen forever.
+    const healthCheck = checkBackend()
+    try {
+      const { data, error } = await withTimeout(
+        supabase.auth.getSession(),
+        8000,
+        'Supabase session timeout'
+      )
+      if (error && !bootError.value) bootError.value = error.message
+      const initialSession = data?.session ?? null
+      if (initialSession && !initialSession.user.email_confirmed_at) {
+        bootError.value = '邮箱尚未验证。请先打开验证邮件中的链接，再登录轻笺。'
+        await supabase.auth.signOut({ scope: 'local' })
+        session.value = null
+      } else {
+        session.value = initialSession
+      }
+    } catch (error) {
+      if (!bootError.value) {
+        bootError.value =
+          '读取登录状态超时。如果后端横幅显示项目已暂停，请恢复 Supabase 项目后再重试。'
+      }
       session.value = null
-      bootError.value = '邮箱尚未验证。请先打开验证邮件中的链接，再登录轻笺。'
-      window.setTimeout(() => {
-        supabase.auth.signOut({ scope: 'local' }).catch(() => {})
-      }, 0)
-      return
     }
-    session.value = nextSession
-    if (nextSession && event !== 'TOKEN_REFRESHED') bootError.value = ''
-  })
-  unsubscribe = () => listener.data.subscription.unsubscribe()
-  ready.value = true
+    await healthCheck
+
+    const listener = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (nextSession && !nextSession.user.email_confirmed_at) {
+        session.value = null
+        bootError.value = '邮箱尚未验证。请先打开验证邮件中的链接，再登录轻笺。'
+        window.setTimeout(() => {
+          supabase.auth.signOut({ scope: 'local' }).catch(() => {})
+        }, 0)
+        return
+      }
+      session.value = nextSession
+      if (nextSession) {
+        backendIssue.value = ''
+        if (event !== 'TOKEN_REFRESHED') bootError.value = ''
+      }
+    })
+    unsubscribe = () => listener.data.subscription.unsubscribe()
+  } catch (error) {
+    if (!bootError.value) bootError.value = '加载登录状态失败，请刷新页面重试。'
+  } finally {
+    ready.value = true
+  }
 })
 
 onBeforeUnmount(() => {

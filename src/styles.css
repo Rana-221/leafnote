@@ -900,6 +900,30 @@ img {
 .auth-alert {
   margin-bottom: 18px;
 }
+.backend-alert-body {
+  flex: 1;
+  min-width: 0;
+}
+.backend-alert-body > strong:first-child {
+  display: block;
+  margin-bottom: 3px;
+}
+.backend-alert-body p {
+  margin: 0;
+  line-height: 1.6;
+}
+.backend-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px !important;
+  flex-wrap: wrap;
+}
+.backend-alert-actions a {
+  color: #7e541a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .auth-sent {
   text-align: center;
   padding-top: 8px;

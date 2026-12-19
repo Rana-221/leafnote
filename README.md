@@ -292,6 +292,14 @@ on conflict (id) do nothing;
 - GitHub Pages 项目页路径必须包含仓库名。
 - 若链接过期，回到登录页重新发送。
 
+### 电脑打不开网站，或打开后登录没反应
+
+先确认能不能看到登录页：
+
+- 登录页能出现，但页面提示“无法连接 Supabase 后端”：说明 **Supabase 免费项目因长期闲置被自动暂停**。暂停后项目域名会解析失败（NXDOMAIN），页面仍在 GitHub Pages，但后端不可用。到 Supabase Dashboard 找到项目，点击 **Resume project**，等待恢复后刷新页面即可。数据会恢复，暂停后 1 年内可恢复，详见 [Supabase 项目暂停说明](https://supabase.com/docs/guides/platform/free-project-pausing)。
+- 连登录页都打不开：先按 `Ctrl + Shift + R` 强制刷新；仍不行可清除 `rana-221.github.io` 的站点数据，或换 Chrome / Edge / Safari 打开。国内网络访问 GitHub Pages 不稳定时，可以把 `dist/` 部署到其它静态托管。
+- 应用会检测后台是否可达；不可达时会在登录页显示暂停提示和重试按钮，不会无限停在“正在打开轻笺…”。
+
 ### 手机号验证码发不出去
 
 Supabase 的 Phone Provider 需要自行配置短信服务商，可能产生费用。未配置时跳过即可；邮箱登录不受影响。

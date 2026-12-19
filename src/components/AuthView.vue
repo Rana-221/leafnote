@@ -38,6 +38,24 @@
           <span>登录或注册后，将加入邀请码 <strong>{{ inviteCode }}</strong> 对应的群组。</span>
         </div>
 
+        <div v-if="backendIssue" class="alert alert-warning auth-alert backend-alert">
+          <AppIcon name="alert-triangle" :size="17" />
+          <div class="backend-alert-body">
+            <strong>{{ backendIssue }}</strong>
+            <p>
+              免费 Supabase 项目闲置约 7 天后会被自动暂停，暂停后登录、注册和同步都会失败。
+              请到 Supabase Dashboard 找到项目，点击 <strong>Resume project</strong>，恢复后点重试。
+            </p>
+            <p class="backend-alert-actions">
+              <button class="text-link" type="button" @click="$emit('retry')">重试</button>
+              <span>·</span>
+              <a href="https://supabase.com/dashboard/projects" target="_blank" rel="noopener noreferrer">
+                打开 Supabase Dashboard
+              </a>
+            </p>
+          </div>
+        </div>
+
         <div v-if="displayError" class="alert alert-error auth-alert">
           <AppIcon name="alert-triangle" :size="17" />
           <span>{{ displayError }}</span>
@@ -182,8 +200,10 @@ import { errorMessage, isEmailValid, isUsernameValid } from '../lib/utils'
 import { toast } from '../lib/toast'
 
 const props = defineProps({
-  initialError: { type: String, default: '' }
+  initialError: { type: String, default: '' },
+  backendIssue: { type: String, default: '' }
 })
+defineEmits(['retry'])
 
 const mode = ref('login')
 const form = reactive({ username: '', email: '', password: '', confirm: '' })
